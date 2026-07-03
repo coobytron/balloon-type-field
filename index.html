@@ -1,0 +1,339 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Balloon‑Type Field — Reaction‑Diffusion</title>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/p5.js/1.9.4/p5.min.js" defer></script>
+  <style>
+    :root{
+      --font:   -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", Inter, Helvetica, Arial, sans-serif;
+      --bg:     #f6f4ef;
+      --ink:    #111111;
+      --muted:  #6e6a64;
+      --panel:  rgba(255,255,255,.74);
+      --line:   rgba(0,0,0,.12);
+      --accent: #ff4f1f;
+      --blue:   #0a84ff;
+      --shadow: 0 18px 60px rgba(0,0,0,.12);
+    }
+    html,body{height:100%}
+    body{margin:0;display:grid;grid-template-columns:360px 1fr;gap:16px;padding:16px;background:var(--bg);color:var(--ink);font-family:var(--font)}
+    #ui{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:16px;backdrop-filter:blur(22px);-webkit-backdrop-filter:blur(22px);box-shadow:var(--shadow)}
+    h1{font-size:18px;margin:0 0 4px 0;color:var(--ink)}
+    .sub{color:var(--muted);font-size:12px;margin-bottom:12px}
+    .row{display:grid;grid-template-columns:1fr;gap:8px;margin-bottom:12px}
+    .twocol{grid-template-columns:1fr 1fr}
+    label{font-size:12px;color:var(--muted)}
+    input[type=text],input[type=number],select{width:100%;padding:8px 10px;border-radius:12px;border:1px solid var(--line);background:rgba(255,255,255,.7);color:var(--ink);outline:none;font-family:var(--font)}
+    input[type=range]{width:100%;accent-color:var(--ink)}
+    .btn{cursor:pointer;border-radius:999px;border:1px solid var(--line);background:rgba(255,255,255,.74);color:var(--ink);font:650 12px/1 var(--font);padding:8px 11px;transition:all .15s ease}
+    .btn:hover{transform:translateY(-1px);background:#fff}
+    .btn.primary{background:var(--ink);color:#fff;border-color:var(--ink)}
+    .btn.accent{background:var(--accent);color:#fff;border-color:var(--accent)}
+    #canvas-wrap{position:relative;border-radius:18px;overflow:hidden;border:1px solid var(--line);box-shadow:var(--shadow);background:var(--bg)}
+    #legend{position:absolute;top:10px;left:10px;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:8px 10px;font-size:12px;color:var(--muted);backdrop-filter:blur(22px);-webkit-backdrop-filter:blur(22px)}
+    #debug{position:absolute;right:10px;top:10px;font:12px var(--font);font-variant-numeric:tabular-nums;color:var(--muted);background:var(--panel);border:1px solid var(--line);padding:6px 8px;border-radius:8px;backdrop-filter:blur(22px);-webkit-backdrop-filter:blur(22px)}
+    details{border:1px solid var(--line);border-radius:12px;margin:8px 0;background:rgba(255,255,255,.4);overflow:hidden}
+    summary{cursor:pointer;list-style:none;padding:10px 12px;font-size:12px;text-transform:uppercase;letter-spacing:.16em;color:var(--muted)}
+    summary::-webkit-details-marker{display:none}
+    details[open] summary{border-bottom:1px solid var(--line)}
+    .panel{padding:10px 12px}
+    .hr{height:1px;background:var(--line);margin:12px 0}
+  </style>
+</head>
+<body>
+  <aside id="ui">
+    <h1>Balloon‑Type Field</h1>
+    <div class="sub"><b>Reaction</b> (Gray‑Scott patterning) seeded by glyphs. PNG export. RD can run <b>inside</b> or <b>outside</b> the letters.</div>
+
+    <details open>
+      <summary>Basics</summary>
+      <div class="panel">
+        <div class="row twocol">
+          <div>
+            <label for="word">Word</label>
+            <input id="word" type="text" value="BALLOON" />
+          </div>
+          <div>
+            <label for="fontSize">Font Size</label>
+            <input id="fontSize" type="number" min="40" max="520" value="260" />
+          </div>
+        </div>
+        <div class="row twocol">
+          <div>
+            <label for="cell">Cell Size (px)</label>
+            <input id="cell" type="range" min="2" max="6" value="3" />
+          </div>
+          <div>
+            <label for="palette">Palette</label>
+            <select id="palette">
+              <option>Solar</option>
+              <option>Ink</option>
+              <option>Ember</option>
+              <option>Tide</option>
+            </select>
+          </div>
+        </div>
+      </div>
+    </details>
+
+    <details open>
+      <summary>Reaction (Gray‑Scott)</summary>
+      <div class="panel">
+        <div class="row twocol">
+          <div>
+            <label for="rdRegion">RD Region</label>
+            <select id="rdRegion">
+              <option>Inside Glyphs</option>
+              <option>Outside Glyphs</option>
+            </select>
+          </div>
+          <div>
+            <label for="rdSteps">RD Steps / frame</label>
+            <input id="rdSteps" type="range" min="1" max="40" value="12" />
+          </div>
+        </div>
+        <div class="row twocol">
+          <div>
+            <label for="F">Feed F</label>
+            <input id="F" type="range" min="0.0" max="0.1" step="0.001" value="0.055" />
+          </div>
+          <div>
+            <label for="K">Kill k</label>
+            <input id="K" type="range" min="0.0" max="0.07" step="0.001" value="0.062" />
+          </div>
+        </div>
+        <div class="row twocol">
+          <div>
+            <label for="Du">Du</label>
+            <input id="Du" type="range" min="0.05" max="0.4" step="0.005" value="0.16" />
+          </div>
+          <div>
+            <label for="Dv">Dv</label>
+            <input id="Dv" type="range" min="0.05" max="0.4" step="0.005" value="0.08" />
+          </div>
+        </div>
+      </div>
+    </details>
+
+    <details>
+      <summary>Export</summary>
+      <div class="panel">
+        <div class="row twocol">
+          <button id="savepng" class="btn primary">Save PNG</button>
+          <button id="regen" class="btn">Reset</button>
+        </div>
+        <div class="hr"></div>
+        <div style="font-size:12px;color:var(--muted)">Tip: RD Region toggles whether patterns grow inside or outside the letters (feed/kill only applied in the chosen region).</div>
+      </div>
+    </details>
+  </aside>
+
+  <main id="canvas-wrap">
+    <div id="legend">Reaction = Gray‑Scott RD, seeded by glyphs (inside/outside toggle)</div>
+    <div id="debug">—</div>
+  </main>
+
+  <!-- App Code -->
+  <script>
+  (function(){
+    // ======= State =======
+    let W=1200,H=700, g;      // offscreen text buffer
+    let UI={};
+    let gridW=0,gridH=0,cell=3;
+    let owner;                // Int16Array owner id per cell (glyph membership)
+    let letters=[];           // owner id -> label
+    let lastTime=0, frames=0;
+
+    // Reaction–Diffusion fields (Gray‑Scott)
+    let U, V, U2, V2;         // ping‑pong Float32Arrays
+
+    // ======= Palettes =======
+    // Map scalar field value t (0..1) -> [r,g,b]
+    function lerp3(a,b,t){ return [a[0]+(b[0]-a[0])*t, a[1]+(b[1]-a[1])*t, a[2]+(b[2]-a[2])*t]; }
+    const BG=[246,244,239], INK=[17,17,17], ACCENT=[255,79,31], BLUE=[10,132,255];
+    const PALETTES={
+      Solar:(t)=>[
+        Math.sin(t*Math.PI*2.5)*127+128,
+        Math.sin(t*Math.PI*3.0)*127+128,
+        Math.sin(t*Math.PI*3.5)*127+128
+      ],
+      Ink:(t)=> lerp3(BG,INK,t),
+      Ember:(t)=> t<0.5 ? lerp3(BG,ACCENT,t*2) : lerp3(ACCENT,INK,(t-0.5)*2),
+      Tide:(t)=> t<0.5 ? lerp3(BG,BLUE,t*2) : lerp3(BLUE,INK,(t-0.5)*2)
+    };
+    function paletteFn(){ return PALETTES[UI.palette ? UI.palette.value : 'Solar'] || PALETTES.Solar; }
+
+    // ======= p5 hooks =======
+    window.setup=function(){
+      const wrap=document.getElementById('canvas-wrap');
+      const c=createCanvas(W,H); c.parent(wrap); pixelDensity(1);
+      g=createGraphics(W,H); g.pixelDensity(1);
+      bindUI();
+      rebuildField();
+    };
+
+    function bindUI(){
+      UI.word=document.getElementById('word');
+      UI.fontSize=document.getElementById('fontSize');
+      UI.cell=document.getElementById('cell');
+      UI.palette=document.getElementById('palette');
+
+      UI.rdRegion=document.getElementById('rdRegion');
+      UI.rdSteps=document.getElementById('rdSteps');
+      UI.F=document.getElementById('F');
+      UI.K=document.getElementById('K');
+      UI.Du=document.getElementById('Du');
+      UI.Dv=document.getElementById('Dv');
+
+      const regenBtn=document.getElementById('regen'); if(regenBtn) regenBtn.onclick=rebuildField;
+      document.getElementById('savepng').onclick=()=>saveCanvas('balloon-type','png');
+
+      UI.word.addEventListener('change',rebuildField);
+      UI.fontSize.addEventListener('change',rebuildField);
+      UI.cell.addEventListener('change',()=>{cell=+UI.cell.value; rebuildField();});
+      UI.rdRegion.addEventListener('change',rebuildField);
+      UI.palette.addEventListener('change',()=>renderField());
+    }
+
+    function rebuildField(){
+      cell = Math.max(1, (+UI.cell.value|0) || 3);
+      gridW=floor(W/cell); gridH=floor(H/cell);
+      owner=new Int16Array(gridW*gridH); owner.fill(-1);
+      drawGlyphCores();
+      initRD();
+      renderField();
+    }
+
+    function drawGlyphCores(){
+      // render word to offscreen then sample into owners
+      g.clear(); g.push(); g.textAlign(CENTER,CENTER); g.textSize(+UI.fontSize.value); g.textStyle(BOLD); g.fill(255); g.noStroke();
+      const word=UI.word.value||'BALLOON';
+      let ts=+UI.fontSize.value; g.textSize(ts); const tw=g.textWidth(word), margin=80; if(tw>W-margin){ts*=(W-margin)/tw; g.textSize(ts);}
+      const x=W/2, y=H/2; g.text(word,x,y); g.pop(); g.loadPixels();
+      // label connected regions by flood fill into owner map
+      letters=[];
+      for(let gy=0; gy<gridH; gy++){
+        for(let gx=0; gx<gridW; gx++){
+          const px = gx*cell + cell*0.5, py=gy*cell + cell*0.5;
+          const idx = 4*(floor(py)*W + floor(px));
+          if(g.pixels[idx+3]>10){
+            const gi = gy*gridW+gx;
+            if(owner[gi]===-1){
+              const id = letters.length+1;
+              floodAssign(gx,gy,id);
+              letters.push('#');
+            }
+          }
+        }
+      }
+    }
+
+    function floodAssign(sx,sy,id){
+      const stack=[[sx,sy]];
+      while(stack.length){
+        const [x,y]=stack.pop();
+        if(x<0||y<0||x>=gridW||y>=gridH) continue;
+        const gi=y*gridW+x;
+        if(owner[gi]!==-1) continue;
+        const px=x*cell+cell*0.5, py=y*cell+cell*0.5;
+        const a=g.pixels[4*(floor(py)*W + floor(px))+3];
+        if(a<=10) continue;
+        owner[gi]=id;
+        stack.push([x+1,y],[x-1,y],[x,y+1],[x,y-1]);
+      }
+    }
+
+    // ===== Reaction–Diffusion (Gray‑Scott) =====
+    function initRD(){
+      U=new Float32Array(gridW*gridH); V=new Float32Array(gridW*gridH);
+      U2=new Float32Array(gridW*gridH); V2=new Float32Array(gridW*gridH);
+      // Initialize: U=1 everywhere, V=seed in region depending on rdRegion
+      for(let i=0;i<U.length;i++){ U[i]=1; V[i]=0; }
+      const inside = (UI.rdRegion.value==='Inside Glyphs');
+      for(let gi=0; gi<owner.length; gi++){
+        const inGlyph = owner[gi]>0;
+        if( (inside && inGlyph) || (!inside && !inGlyph) ){
+          V[gi]=1; U[gi]=0.5;
+        }
+      }
+    }
+
+    function rdStep(){
+      const Du=+UI.Du.value, Dv=+UI.Dv.value, F=+UI.F.value, K=+UI.K.value;
+      const inside = (UI.rdRegion.value==='Inside Glyphs');
+      const wrap = (x,y)=> ((y+gridH)%gridH)*gridW + ((x+gridW)%gridW);
+      for(let y=0;y<gridH;y++){
+        for(let x=0;x<gridW;x++){
+          const i=y*gridW+x;
+          const u=U[i], v=V[i];
+          const uL = U[wrap(x-1,y)]+U[wrap(x+1,y)]+U[wrap(x,y-1)]+U[wrap(x,y+1)]-4*u;
+          const vL = V[wrap(x-1,y)]+V[wrap(x+1,y)]+V[wrap(x,y-1)]+V[wrap(x,y+1)]-4*v;
+          const inGlyph = owner[i]>0;
+          const mask = (inside ? (inGlyph?1:0) : (inGlyph?0:1));
+          // Apply REACTION (uvv, feed, kill) ONLY in masked region; diffusion is global
+          const react = mask * (u*v*v);
+          const feed  = mask * F;
+          const kill  = mask * K;
+          U2[i] = u + (Du*uL - react + feed*(1-u));
+          V2[i] = v + (Dv*vL + react - (kill+feed)*v);
+          // Gentle relaxation outside the mask to keep outside stable
+          if(mask===0){
+            U2[i] += 0.01*(1-U2[i]);
+            V2[i] *= 0.98;
+          }
+          // clamp
+          if(U2[i]<0) U2[i]=0; else if(U2[i]>1) U2[i]=1;
+          if(V2[i]<0) V2[i]=0; else if(V2[i]>1) V2[i]=1;
+        }
+      }
+      [U,U2]=[U2,U]; [V,V2]=[V2,V];
+    }
+
+    // ===== Render =====
+    function renderField(){
+      background(BG[0],BG[1],BG[2]);
+      const pal=paletteFn();
+      const cs=cell;
+      noStroke();
+      for(let y=0, i=0; y<gridH; y++){
+        for(let x=0; x<gridW; x++, i++){
+          const v=V[i]; const t=constrain(v*1.5,0,1);
+          const rgb=pal(t);
+          fill(rgb[0],rgb[1],rgb[2]); rect(x*cs, y*cs, cs, cs);
+        }
+      }
+    }
+
+    window.draw=function(){
+      const n=+UI.rdSteps.value|0; for(let i=0;i<n;i++) rdStep();
+      renderField();
+      frames++; const t=millis(); if(t-lastTime>500){ const fps=(frames*1000)/(t-lastTime); frames=0; lastTime=t; document.getElementById('debug').textContent=`Reaction • ${UI.rdRegion.value} • FPS ${fps.toFixed(1)} • grid ${gridW}×${gridH}`; }
+    };
+
+    /* =================== Runtime Tests (console) =================== */
+    function selfTest(){
+      const ok=(n,p,m='')=>console[p?'log':'error'](`[TEST] ${n}: ${p?'OK':'FAIL'} ${m}`);
+      ok('p5 loaded', typeof createCanvas==='function');
+      ok('grid allocated', owner && owner.length===gridW*gridH, `len=${owner?owner.length:0}`);
+      ok('letters detected', letters.length>0, `count=${letters.length}`);
+      ok('RD allocated', U && V && U.length===gridW*gridH && V.length===gridW*gridH);
+      // Non-empty mask
+      const inside = (UI.rdRegion && UI.rdRegion.value==='Inside Glyphs');
+      let maskCount=0; for(let i=0;i<owner.length;i++){ const v=owner[i]; maskCount += inside ? (v>0) : (v<=0); }
+      ok('RD mask non-empty', maskCount>0, `maskCount=${maskCount}`);
+      // RD evolves
+      let sum0=0; for(let i=0;i<V.length;i++) sum0+=V[i];
+      rdStep(); rdStep();
+      let sum1=0; for(let i=0;i<V.length;i++) sum1+=V[i];
+      ok('RD evolves (V sum changed)', Math.abs(sum1-sum0)>0.001, `dV=${(sum1-sum0).toFixed(4)}`);
+      // Palette maps to RGB
+      const pt=paletteFn()(0.5);
+      ok('palette returns rgb', Array.isArray(pt) && pt.length===3);
+    }
+    setTimeout(selfTest,700);
+  })();
+  </script>
+</body>
+</html>
